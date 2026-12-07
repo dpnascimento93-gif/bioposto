@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-title" content="Bioposto"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" href="icon-192.png">
 <script>
 /* ===== Ligação com a planilha (API do Apps Script) ===== */
-const API_URL_FIXA="COLE_AQUI_O_LINK_/exec";
+const API_URL_FIXA="https://script.google.com/macros/s/AKfycbyRcwlL1I1TD_fbz9NsD2V1-jlNetbSBCQMjzgwejOkZ1Ge7X8MTeNlZtzu81nLTIHc/exec";
 function apiUrl(){let u=localStorage.getItem('bio_api')||API_URL_FIXA;if(!/^https:\/\/script\.google\.com\/.*\/exec$/.test(u)){u=(prompt('Cole o link /exec do Apps Script:')||'').trim();if(u)localStorage.setItem('bio_api',u)}return u}
 function chave(){let k=localStorage.getItem('bio_key');if(!k){k=prompt('Senha do aplicativo:')||'';if(k)localStorage.setItem('bio_key',k)}return k}
 async function chamar(fn,args){
