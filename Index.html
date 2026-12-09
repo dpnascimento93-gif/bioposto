@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Abastecimento Bioposto</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#128c4a">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bioposto"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" href="icon-192.png">
+<script>
+/* ===== Ligação com a planilha (API do Apps Script) ===== */
+const API_URL_FIXA="COLE_AQUI_O_LINK_/exec";
+function apiUrl(){let u=localStorage.getItem('bio_api')||API_URL_FIXA;if(!/^https:\/\/script\.google\.com\/.*\/exec$/.test(u)){u=(prompt('Cole o link /exec do Apps Script:')||'').trim();if(u)localStorage.setItem('bio_api',u)}return u}
+function chave(){let k=localStorage.getItem('bio_key');if(!k){k=prompt('Senha do aplicativo:')||'';if(k)localStorage.setItem('bio_key',k)}return k}
+async function chamar(fn,args){
+  for(let t=0;t<2;t++){
+    const r=await fetch(apiUrl(),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args,key:chave()})});
+    const j=await r.json();
+    if(j.ok)return j.data;
+    if(j.error==='senha'){localStorage.removeItem('bio_key');continue}
+    throw new Error(j.error||'erro');
+  }
+  throw new Error('Senha incorreta');
+}
+function mkRun(ok,fail){return new Proxy({},{get:(t,k)=>{
+  if(k==='withSuccessHandler')return f=>mkRun(f,fail);
+  if(k==='withFailureHandler')return f=>mkRun(ok,f);
+  return (...a)=>chamar(k,a).then(r=>ok&&ok(r)).catch(e=>fail?fail(e):console.error(e))}})}
+window.google={script:{run:mkRun()}};
+/* ===== Instalação ===== */
+let PEDIDO=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();PEDIDO=e});
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+
+<style>
+:root{--g:#128c4a;--bg:#f2f4f3;--c:#fff;--b:#dde3df;--t:#1d2b22}
+*{box-sizing:border-box}body{margin:0;font:15px system-ui,sans-serif;background:var(--bg);color:var(--t)}
+header{background:var(--g);color:#fff;height:56px;padding:0 12px 0 16px;font-weight:600;font-size:16px;display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:0;z-index:8}
+.ttl{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#fab{display:flex;gap:8px;flex:none}
+#fab button{position:relative;width:44px;height:44px;border-radius:50%;border:2px solid #fff;background:transparent;color:#fff;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;font-size:9px;font-weight:600;min-width:0}
+#fab button b{font-size:13px;margin-top:2px}
+#fab button.on{background:#fff;color:var(--g)}
+#fab button.run::after{content:"";position:absolute;top:-2px;right:-2px;width:12px;height:12px;border-radius:50%;background:#f5a623;border:2px solid var(--g);animation:blink 1s infinite}
+#fab button.pause::after{content:"";position:absolute;top:-2px;right:-2px;width:12px;height:12px;border-radius:50%;background:#e53935;border:2px solid var(--g);animation:blink 1s infinite}
+nav{display:flex;gap:6px;padding:10px;background:var(--c);position:sticky;top:56px;z-index:2;border-bottom:1px solid var(--b)}
+nav button{flex:1;padding:10px 4px;border:0;border-radius:8px;background:none;font-size:14px;white-space:nowrap}
+nav button.on{background:#e3f3ea;color:var(--g);font-weight:600}
+main{padding:10px;max-width:1000px;margin:auto}
+.slots{display:block}.slots .card{display:none}.slots .card.act{display:block}
+main{padding-bottom:90px}
+.tf input{min-width:0}
+@keyframes blink{50%{opacity:.2}}
+.card{background:var(--c);border:1px solid var(--b);border-radius:14px;padding:14px}
+h3{margin:0 0 10px;font-size:13px;letter-spacing:.08em;color:#55655b;text-transform:uppercase}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+label{display:block;font-size:13px;color:#55655b;margin-bottom:3px}
+input,select{width:100%;padding:10px;border:1px solid var(--b);border-radius:8px;background:var(--bg);font-size:16px;color:var(--g)}
+.tempo{border:2px dashed var(--g);background:#e3f3ea;border-radius:10px;text-align:center;padding:8px;margin:6px 0 10px;color:var(--g)}
+.tempo b{display:block;font-size:26px}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+button.p,button.s{flex:1;padding:12px;border-radius:10px;font-size:15px;border:1px solid var(--b);background:var(--c)}
+button.p{background:var(--g);color:#fff;border-color:var(--g)}
+.now{padding:0 10px;border:1px solid var(--g);background:var(--c);color:var(--g);border-radius:8px;font-size:13px;white-space:nowrap}
+.tf{display:flex;gap:4px}
+textarea{width:100%;height:190px;font:13px monospace;border:1px solid var(--b);border-radius:8px;padding:8px;background:var(--bg)}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px;border-bottom:1px solid var(--b);text-align:left}
+.sc{overflow-x:auto}.res{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}.res div{background:#e3f3ea;color:var(--g);border-radius:10px;text-align:center;padding:10px 4px;font-size:12px}.res b{display:block;font-size:20px}.fil{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px}.hide{display:none}.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px}.modal.hide{display:none}.modal .card{max-width:420px;width:100%}.modal ol{padding-left:20px;margin:6px 0 12px;line-height:1.5}.bus{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:8px}.bus button{padding:10px 0;border:0;border-radius:10px;background:#22c55e;color:#fff;font-weight:700;font-size:14px;box-shadow:0 1px 3px rgba(0,0,0,.2)}.bus button.sel{background:#0f6b38;outline:3px solid #1d2b22}.bus button.used{opacity:.35}.thumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}.thumbs img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;border:1px solid var(--b)}.zap{background:#25d366!important;border-color:#25d366!important;width:100%;margin-top:8px;flex:none!important}.msg{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:20px}
+
+
+#intro{--bg:#ffffff;--ring:#e9ebec;--brt:#8dc63f;--est:#9a9ca0;--inter:#1f86d6;--txt:#1d2733;--st:#ffffff;
+position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;background:var(--bg);color:var(--txt);
+font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;transition:opacity .8s ease,visibility .8s}
+#intro.out{opacity:0;visibility:hidden}
+#intro *{box-sizing:border-box}
+
+
+
+
+
+
+
+#intro svg{flex:1;min-height:0;width:100%}
+#intro .ring{fill:var(--ring);opacity:0;animation:fade 1.2s .1s forwards}
+#intro .l{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1}
+#intro .l.go{animation:draw var(--d,1s) cubic-bezier(.6,0,.3,1) var(--t,0s) forwards}
+#intro .brt{stroke:var(--brt);stroke-width:13}
+#intro .est{stroke:var(--est);stroke-width:7}
+#intro .int{stroke:var(--inter);stroke-width:7}
+#intro .st{fill:var(--st);stroke:#1a1a1a;stroke-width:7;transform-box:fill-box;transform-origin:center;transform:scale(0);animation:pop .45s cubic-bezier(.3,1.6,.5,1) var(--t) forwards}
+#intro .lb{font-size:22px;fill:var(--txt);opacity:0;animation:fade .6s var(--t) forwards}
+#intro .lb.i{fill:#1f86d6;font-size:25px;font-weight:700}
+#intro .pulse{fill:none;stroke:var(--brt);stroke-width:4;opacity:0;transform-box:fill-box;transform-origin:center;animation:ping 2.4s 4.6s ease-out infinite}
+#intro .title{flex:none;width:min(420px,88vw);text-align:center;padding:6px 0 max(18px,env(safe-area-inset-bottom));opacity:0;transform:translateY(10px);animation:rise .9s 4.2s forwards}
+#intro .title h1{margin:0;font-size:clamp(20px,3vw,30px);letter-spacing:.01em;line-height:1.1}
+#intro .title p{margin:6px 0 12px;font-size:14px;color:#5b6b7a}
+#intro .bar{height:4px;width:100%;background:#e3e7ea;border-radius:2px;overflow:hidden;margin-bottom:14px}
+#intro .bar i{display:block;height:100%;width:0;background:var(--brt);animation:load 1.6s 4.4s ease-out forwards}
+#intro button{font:inherit;font-weight:700;font-size:17px;padding:10px 30px;border:0;border-radius:4px;background:var(--brt);color:#10200a;cursor:pointer;opacity:0;animation:fade .5s 5.8s forwards}
+#intro button:hover{background:#a3dc52}
+#intro button:focus-visible{outline:3px solid var(--txt);outline-offset:3px}
+#intro .mapwrap{flex:1;min-height:0;width:100%;display:flex;flex-direction:column;align-items:center}
+
+
+
+
+
+
+
+@keyframes draw{to{stroke-dashoffset:0}}@keyframes pop{to{transform:scale(1)}}@keyframes fade{to{opacity:1}}@keyframes rise{to{opacity:1;transform:none}}@keyframes load{to{width:100%}}@keyframes ping{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(3.2)}}
+@media (prefers-reduced-motion:reduce){#intro *{animation-duration:.01s!important;animation-delay:0s!important}}
+</style><script>window.onerror=function(m,u,l){var d=document.createElement("div");d.style.cssText="background:#fde8e8;color:#8a1c1c;padding:10px;margin:8px;border-radius:8px;font:13px sans-serif";d.textContent="Erro: "+m+" (linha "+l+")";(document.body||document.documentElement).appendChild(d)};</script></head><body>
+<div id="intro" role="dialog" aria-label="Abertura do aplicativo">
+<div class="mapwrap">
+<svg viewBox="-60 -110 2040 2140" preserveAspectRatio="xMidYMid meet" aria-hidden="true" style="padding:2vmin">
+ <circle class="ring" cx="967" cy="965" r="800"/>
+ <circle cx="967" cy="965" r="400" fill="var(--bg)"/>
+ <g id="est"></g><g id="int"></g><g id="brt"></g><g id="sts"></g>
+ <circle class="pulse" cx="967" cy="965" r="22"/>
+</svg>
+<div class="title">
+ <h1>Sistema BRT</h1>
+ <p>Carregando o sistema…</p>
+ <div class="bar"><i></i></div>
+ <button id="enter" type="button">Entrar</button>
+</div>
+</div>
+</div>
+<header><span class="ttl">⛽ Abastecimento — Bioposto <small id="ver" style="font-weight:400;opacity:.85">v9·js✗</small></span><div id="fab"><button id="tb1" onclick="aba(1);slot(1)"><small>D1</small><b id="tn1">—</b></button><button id="tb2" onclick="aba(1);slot(2)"><small>D2</small><b id="tn2">—</b></button></div></header>
+<nav><button id="n1" class="on" onclick="aba(1)">Novo registro</button><button id="n4" onclick="aba(4)">Fila (<span id="fcnt">0</span>)</button><button id="n2" onclick="aba(2)">Histórico (<span id="cnt">0</span>)</button><button id="n3" style="flex:none" title="Instalar" onclick="if(PEDIDO){PEDIDO.prompt();PEDIDO=null}else $('inst').classList.remove('hide')">📲</button></nav>
+<main>
+<div id="v1"><div class="slots" id="slots"><div class="card act" id="card1"><h3>Dispenser 1</h3>
+ <div class="row"><div><label>Bioposto</label><select id="Bioposto1" oninput="calc(1)"><option>Leste</option><option>Norte</option><option>Sul</option><option>Oeste</option></select></div><div><label>Data</label><input id="Data1" type="date" oninput="calc(1)"></div></div>
+ <label>Ônibus</label><div class="bus" id="bus1"><button type="button" onclick="pickBus(1,'1401')">1401</button><button type="button" onclick="pickBus(1,'1403')">1403</button><button type="button" onclick="pickBus(1,'1405')">1405</button><button type="button" onclick="pickBus(1,'1407')">1407</button><button type="button" onclick="pickBus(1,'1409')">1409</button><button type="button" onclick="pickBus(1,'1411')">1411</button><button type="button" onclick="pickBus(1,'1413')">1413</button><button type="button" onclick="pickBus(1,'1415')">1415</button><button type="button" onclick="pickBus(1,'1417')">1417</button><button type="button" onclick="pickBus(1,'1419')">1419</button><button type="button" onclick="pickBus(1,'1421')">1421</button><button type="button" onclick="pickBus(1,'1423')">1423</button><button type="button" onclick="pickBus(1,'1425')">1425</button><button type="button" onclick="pickBus(1,'1429')">1429</button><button type="button" onclick="pickBus(1,'20821')">20821</button><button type="button" onclick="pickBus(1,'30821')">30821</button><button type="button" onclick="pickBus(1,'30822')">30822</button><button type="button" onclick="pickBus(1,'30823')">30823</button></div>
+ <div style="margin-bottom:8px"><div><label>Ou digite outro número</label><input id="Onibus1" type="text" inputmode="numeric" oninput="calc(1)"></div></div>
+ <div style="margin-bottom:8px"><div><label>Chegada no posto</label><div class="tf"><input id="Chegada1" type="time" oninput="calc(1)"><button class="now" onclick="ag('Chegada',1)">agora</button></div></div></div>
+ <div class="row"><div><label>Início carregamento</label><div class="tf"><input id="Inicio1" type="time" oninput="calc(1)"><button class="now" onclick="ag('Inicio',1)">agora</button></div></div><div><label>Término</label><div class="tf"><input id="Termino1" type="time" oninput="calc(1)"><button class="now" onclick="ag('Termino',1)">agora</button></div></div></div>
+ <div class="tempo">TEMPO DE CARREGAMENTO<b id="min1">—</b><small id="bt1" style="display:block;font-size:12px"></small></div>
+ <div class="row" style="margin-bottom:6px"><button class="s" id="pb1" onclick="pausar(1)">⏸ Pausar</button><div style="font-size:12px;color:#55655b;align-self:center">Bomba falhou? Pause e retome depois.</div></div>
+ <div id="pl1" style="font-size:13px;margin-bottom:8px"></div>
+ <div class="row"><div><label>Gás inicial (%)</label><input id="GasIni1" type="number" inputmode="decimal" oninput="calc(1)"></div><div><label>Gás final (%)</label><input id="GasFim1" type="number" inputmode="decimal" oninput="calc(1)"></div></div>
+ <div class="row"><div><label>Pressão BAR inicial</label><input id="BarIni1" type="number" inputmode="decimal" oninput="calc(1)"></div><div><label>Pressão BAR final</label><input id="BarFim1" type="number" inputmode="decimal" oninput="calc(1)"></div></div>
+ <div class="row"><div><label>Odômetro</label><input id="Odometro1" type="number" inputmode="numeric" oninput="calc(1)"></div><div><label>Qtd m³ (some com +)</label><div class="tf"><input id="M31" type="text" inputmode="decimal" placeholder="ex.: 120+54,5" oninput="calc(1)"><button class="now" onclick="mais(1)">+</button></div><div id="m3t1" style="font-size:13px;color:var(--g);margin-top:3px;min-height:16px"></div></div></div>
+ <h3>Fotos (<span id="nf1">0</span>/7)</h3>
+ <input type="file" id="fc1" accept="image/*" capture="environment" class="hide" onchange="tirar(1,this)">
+ <input type="file" id="fo1" accept="image/*" multiple="" class="hide" onchange="fotos(1,this)">
+ <div class="btns" style="margin:0 0 6px"><button class="p" onclick="$('fc1').click()">📷 Tirar foto</button><button class="s" onclick="$('fo1').click()">Galeria</button><button class="s" onclick="FOTOS[1]=[];rf(1)">Limpar</button></div>
+ <div class="thumbs" id="th1"></div>
+ <div style="font-size:12px;color:#55655b;margin-bottom:10px">Fotos tiradas aqui saem com o número do ônibus, posto, data e hora escritos na imagem. As da galeria vão como estão. Toque numa miniatura para remover.</div>
+ <h3>Texto para o WhatsApp</h3><textarea id="txt1" readonly=""></textarea>
+ <div class="btns"><button class="p" onclick="copiar(1)">Copiar texto</button><button class="s" onclick="salvar(1)">Salvar registro</button><button class="s" onclick="limpar(1)">Limpar</button></div>
+ <div class="btns"><button class="p zap" onclick="enviar(1)">Enviar no WhatsApp (texto + fotos)</button></div>
+ <input type="hidden" id="ID1"></div><div class="card" id="card2"><h3>Dispenser 2</h3>
+ <div class="row"><div><label>Bioposto</label><select id="Bioposto2" oninput="calc(2)"><option>Leste</option><option>Norte</option><option>Sul</option><option>Oeste</option></select></div><div><label>Data</label><input id="Data2" type="date" oninput="calc(2)"></div></div>
+ <label>Ônibus</label><div class="bus" id="bus2"><button type="button" onclick="pickBus(2,'1401')">1401</button><button type="button" onclick="pickBus(2,'1403')">1403</button><button type="button" onclick="pickBus(2,'1405')">1405</button><button type="button" onclick="pickBus(2,'1407')">1407</button><button type="button" onclick="pickBus(2,'1409')">1409</button><button type="button" onclick="pickBus(2,'1411')">1411</button><button type="button" onclick="pickBus(2,'1413')">1413</button><button type="button" onclick="pickBus(2,'1415')">1415</button><button type="button" onclick="pickBus(2,'1417')">1417</button><button type="button" onclick="pickBus(2,'1419')">1419</button><button type="button" onclick="pickBus(2,'1421')">1421</button><button type="button" onclick="pickBus(2,'1423')">1423</button><button type="button" onclick="pickBus(2,'1425')">1425</button><button type="button" onclick="pickBus(2,'1429')">1429</button><button type="button" onclick="pickBus(2,'20821')">20821</button><button type="button" onclick="pickBus(2,'30821')">30821</button><button type="button" onclick="pickBus(2,'30822')">30822</button><button type="button" onclick="pickBus(2,'30823')">30823</button></div>
+ <div style="margin-bottom:8px"><div><label>Ou digite outro número</label><input id="Onibus2" type="text" inputmode="numeric" oninput="calc(2)"></div></div>
+ <div style="margin-bottom:8px"><div><label>Chegada no posto</label><div class="tf"><input id="Chegada2" type="time" oninput="calc(2)"><button class="now" onclick="ag('Chegada',2)">agora</button></div></div></div>
+ <div class="row"><div><label>Início carregamento</label><div class="tf"><input id="Inicio2" type="time" oninput="calc(2)"><button class="now" onclick="ag('Inicio',2)">agora</button></div></div><div><label>Término</label><div class="tf"><input id="Termino2" type="time" oninput="calc(2)"><button class="now" onclick="ag('Termino',2)">agora</button></div></div></div>
+ <div class="tempo">TEMPO DE CARREGAMENTO<b id="min2">—</b><small id="bt2" style="display:block;font-size:12px"></small></div>
+ <div class="row" style="margin-bottom:6px"><button class="s" id="pb2" onclick="pausar(2)">⏸ Pausar</button><div style="font-size:12px;color:#55655b;align-self:center">Bomba falhou? Pause e retome depois.</div></div>
+ <div id="pl2" style="font-size:13px;margin-bottom:8px"></div>
+ <div class="row"><div><label>Gás inicial (%)</label><input id="GasIni2" type="number" inputmode="decimal" oninput="calc(2)"></div><div><label>Gás final (%)</label><input id="GasFim2" type="number" inputmode="decimal" oninput="calc(2)"></div></div>
+ <div class="row"><div><label>Pressão BAR inicial</label><input id="BarIni2" type="number" inputmode="decimal" oninput="calc(2)"></div><div><label>Pressão BAR final</label><input id="BarFim2" type="number" inputmode="decimal" oninput="calc(2)"></div></div>
+ <div class="row"><div><label>Odômetro</label><input id="Odometro2" type="number" inputmode="numeric" oninput="calc(2)"></div><div><label>Qtd m³ (some com +)</label><div class="tf"><input id="M32" type="text" inputmode="decimal" placeholder="ex.: 120+54,5" oninput="calc(2)"><button class="now" onclick="mais(2)">+</button></div><div id="m3t2" style="font-size:13px;color:var(--g);margin-top:3px;min-height:16px"></div></div></div>
+ <h3>Fotos (<span id="nf2">0</span>/7)</h3>
+ <input type="file" id="fc2" accept="image/*" capture="environment" class="hide" onchange="tirar(2,this)">
+ <input type="file" id="fo2" accept="image/*" multiple="" class="hide" onchange="fotos(2,this)">
+ <div class="btns" style="margin:0 0 6px"><button class="p" onclick="$('fc2').click()">📷 Tirar foto</button><button class="s" onclick="$('fo2').click()">Galeria</button><button class="s" onclick="FOTOS[2]=[];rf(2)">Limpar</button></div>
+ <div class="thumbs" id="th2"></div>
+ <div style="font-size:12px;color:#55655b;margin-bottom:10px">Fotos tiradas aqui saem com o número do ônibus, posto, data e hora escritos na imagem. As da galeria vão como estão. Toque numa miniatura para remover.</div>
+ <h3>Texto para o WhatsApp</h3><textarea id="txt2" readonly=""></textarea>
+ <div class="btns"><button class="p" onclick="copiar(2)">Copiar texto</button><button class="s" onclick="salvar(2)">Salvar registro</button><button class="s" onclick="limpar(2)">Limpar</button></div>
+ <div class="btns"><button class="p zap" onclick="enviar(2)">Enviar no WhatsApp (texto + fotos)</button></div>
+ <input type="hidden" id="ID2"></div></div></div>
+<div id="v2" class="hide"><div class="card" style="margin-bottom:10px"><h3>Resumo</h3>
+<div class="fil"><div><label>De</label><input type="date" id="fDe" oninput="render()"></div><div><label>Até</label><input type="date" id="fAte" oninput="render()"></div><div><label>Ônibus</label><input id="fBus" oninput="render()" placeholder="todos"></div></div>
+<div class="res"><div>Abastecimentos<b id="rN">0</b></div><div>Média de tempo<b id="rT">—</b></div><div>Total m³<b id="rM">0</b></div></div></div>
+<div class="card sc"><table><thead><tr><th>Data</th><th>Posto</th><th>Ônibus</th><th>Dispenser</th><th>Ini</th><th>Fim</th><th>Min</th><th>Pausa</th><th>Gás %</th><th>BAR</th><th>m³</th><th></th></tr></thead><tbody id="hist"></tbody></table></div></div>
+<div id="v3" class="hide">
+<div class="card" style="margin-bottom:10px"><h3>Colocar na fila</h3>
+<label>Ônibus</label><div class="bus" id="qbus"></div>
+<div class="row"><div><label>Ou digite outro número</label><input id="qBus" type="text" inputmode="numeric" oninput="qpick(this.value)"></div><div><label>Bioposto</label><select id="qPosto"></select></div></div>
+<div class="row"><div><label>Chegada no posto</label><div class="tf"><input id="qCheg" type="time"><button class="now" onclick="$('qCheg').value=agora()">agora</button></div></div><div><label>Odômetro</label><input id="qOdo" type="number" inputmode="numeric"></div></div>
+<div class="row"><div><label>Gás inicial (%)</label><input id="qGas" type="number" inputmode="decimal"></div><div><label>Pressão BAR inicial</label><input id="qBar" type="number" inputmode="decimal"></div></div>
+<input type="hidden" id="qID">
+<div class="btns"><button class="p" onclick="addFila()">Adicionar à fila</button><button class="s" onclick="limparFila()">Limpar</button></div></div>
+<div id="fl"></div></div>
+</main>
+<div id="inst" class="modal hide" onclick="if(event.target===this)this.classList.add('hide')"><div class="card">
+<h3>Instalar no celular</h3>
+<b>Android (Chrome)</b><ol><li>Abra o app no Chrome.</li><li>Toque nos três pontinhos ⋮.</li><li>Toque em <b>Adicionar à tela inicial</b> (ou <b>Instalar app</b>).</li></ol>
+<b>iPhone (Safari)</b><ol><li>Abra o app no Safari.</li><li>Toque em <b>Compartilhar</b> (quadrado com seta).</li><li>Toque em <b>Adicionar à Tela de Início</b>.</li></ol>
+<button class="p" style="width:100%;padding:12px;border-radius:10px;border:0;background:var(--g);color:#fff;font-size:15px" onclick="$('inst').classList.add('hide')">Entendi</button>
+</div></div><div id="msg" class="msg hide"></div>
+<script>(function(){
+// ===== Dados do mapa (coordenadas do mapa sinóptico) =====
+const BRT=["M325 965H1608","M967 485V1285","M406 805L566 965","M967 1285L1207 1527","M967 1285L806 1446V1607"];
+const EST=["M485 965L406 1045V1125","M566 965L406 1125","M646 965V1045L566 1125","M646 965L726 1045V1125",
+"M406 1125H566","M726 1125H967","M726 1125L566 1285","M566 1285L726 1446V1527L806 1607","M646 1365V1527",
+"M967 965L806 1125","M1127 965L967 1125","M1127 965V1446L1047 1527","M1047 645V725L1127 805",
+"M806 1527H886L967 1446","M967 1446L1047 1527","M1047 1527L967 1607H806","M967 1285V1446",
+"M967 805L1047 885V995","M967 805H886L806 885V1045L886 1125V1285H967"];
+const INT=["M647 325V485L806 645H967","M1127 325V965","M1127 725L1368 485","M1288 965V725L1448 565",
+"M1288 885L1448 725","M406 805L326 725","M406 805V645","M1127 965L1448 1285","M1608 965L1688 1045V1125",
+"M1047 1527V1687","M646 1527V1607","M566 1125L486 1205V1447"];
+// [x, y, nome, lado do rótulo]
+const ST=[[325,965,"Terminal Trindade","t"],[485,965,"Vera Cruz","t"],[566,965,"Padre Pelágio","t"],[646,965,"Dergo","t"],
+[806,965,"Praça A","t"],[967,965,"Centro","t"],[1127,965,"Bíblia","t"],[1288,965,"Novo Mundo","t"],[1608,965,"Senador Canedo","t"],
+[967,485,"Recanto do Bosque","l"],[967,645,"Hailé Pinheiro","l"],[967,805,"Paulo Garcia","l"],[967,1125,"Praça Cívica","r"],
+[967,1285,"Isidória","r"],[967,1446,"Vila Brasília","r"],[406,805,"Goianira","r"],[406,1125,"Goiânia Viva","l"],
+[566,1125,"Parque Oeste","r"],[726,1125,"Bandeiras","t"],[566,1285,"Garavelo","r"],[646,1527,"Maranata","l"],
+[806,1527,"Cruzeiro","r"],[806,1607,"Veiga Jardim","r"],[1047,1527,"Araguaia","l"],[1127,325,"Nerópolis","t"],[1207,1527,"Parque Atheneu","r"]];
+const LAB=[[647,300,"Nova Venezia"],[1368,462,"Terezópolis"],[1448,540,"Goianápolis"],[1448,700,"Bonfinópolis"],
+[406,620,"Brazabrantes"],[326,705,"Caturaí"],[1450,1310,"Bela Vista de Goiás"],[1688,1160,"Caldazinha"],
+[1047,1715,"Hidrolândia"],[646,1640,"Aragoiânia"],[486,1475,"Guapó"]];
+
+const NS="http://www.w3.org/2000/svg",$=id=>document.getElementById(id);
+const mk=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e};
+const line=(d,c,t,dur,p)=>{const e=mk("path",{d,pathLength:1,class:"l "+c},p);e.style.setProperty("--t",t+"s");e.style.setProperty("--d",dur+"s");return e};
+
+// ===== Sequência: cinza → azul → BRT verde → estações → rótulos → título =====
+EST.forEach((d,i)=>line(d,"est",.4+i*.06,1.1,$("est")));
+INT.forEach((d,i)=>line(d,"int",1.2+i*.07,1.1,$("int")));
+BRT.forEach((d,i)=>line(d,"brt",1.9+i*.25,1.4,$("brt")));
+ST.forEach(([x,y,n,s],i)=>{
+  const t=(2.6+i*.055).toFixed(2)+"s";
+  const c=mk("circle",{cx:x,cy:y,r:19,class:"st"},$("sts"));c.style.setProperty("--t",t);
+  const dx=s=="l"?-34:s=="r"?34:0,dy=s=="t"?-34:6;
+  const tx=mk("text",{x:x+dx,y:y+dy,class:"lb","text-anchor":s=="l"?"end":s=="r"?"start":"middle"},$("sts"));
+  tx.textContent=n;tx.style.setProperty("--t",(2.9+i*.055).toFixed(2)+"s");
+});
+LAB.forEach(([x,y,n],i)=>{
+  const tx=mk("text",{x,y,class:"lb i","text-anchor":"middle"},$("sts"));
+  tx.textContent=n;tx.style.setProperty("--t",(3.3+i*.08).toFixed(2)+"s");
+});
+requestAnimationFrame(()=>document.querySelectorAll(".l").forEach(e=>e.classList.add("go")));
+
+// ===== Fim da abertura =====
+let busy=false;
+function finish(){
+  if(busy)return;busy=true;
+  const el=$("intro");
+  const rev=(document.getAnimations?document.getAnimations():[]).filter(a=>a.effect&&a.effect.target&&el.contains(a.effect.target)).map(a=>{
+    if(a.effect.getTiming().iterations===Infinity){a.cancel();return null}
+    a.playbackRate=-1.2;a.play();return a.finished.catch(()=>{});
+  }).filter(Boolean);
+  // 1) movimento reverso da animação  2) fade out  3) remove e avisa o app
+  Promise.all(rev).then(()=>{
+    el.classList.add("out");
+    setTimeout(()=>{el.remove();document.dispatchEvent(new CustomEvent("intro:done"))},850);
+  });
+}
+$("enter").addEventListener("click",finish);
+document.addEventListener("keydown",e=>{if(e.key==="Escape"||(e.key==="Enter"&&e.target===document.body))finish()});
+// Para entrar automaticamente, descomente:
+// setTimeout(finish,7500);
+})();</script>
+<script>
+const $=id=>document.getElementById(id);
+const hoje=()=>{const d=new Date();return d.toISOString().slice(0,10).replace(/./,c=>c)&&new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const agora=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const F=['Bioposto','Data','Onibus','Chegada','Inicio','Termino','GasIni','GasFim','BarIni','BarFim','Odometro','M3'];
+const BUSES=['1401','1403','1405','1407','1409','1411','1413','1415','1417','1419','1421','1423','1425','1429','20821','30821','30822','30823'];
+const POSTOS=['Leste','Norte','Sul','Oeste'];
+let H=[];const PAUSAS={1:[],2:[]},PEX={1:0,2:0};
+
+function msg(t){const m=$('msg');m.textContent=t;m.classList.remove('hide');setTimeout(()=>m.classList.add('hide'),2200)}
+function aba(n){$('v1').classList.toggle('hide',n!=1);$('v2').classList.toggle('hide',n!=2);$('v3').classList.toggle('hide',n!=4);$('n1').classList.toggle('on',n==1);$('n2').classList.toggle('on',n==2);$('n4').classList.toggle('on',n==4);if(n==2)carregar();if(n==4)carregarFila()}
+
+function slotHTML(s){
+ const f=k=>`id="${k}${s}"`;
+ const t=(k,l,type='text',extra='')=>`<div><label>${l}</label><input ${f(k)} type="${type}" ${extra} oninput="calc(${s})"></div>`;
+ const h=(k,l)=>`<div><label>${l}</label><div class="tf"><input ${f(k)} type="time" oninput="calc(${s})"><button class="now" onclick="ag('${k}',${s})">agora</button></div></div>`;
+ return `<div class="card" id="card${s}"><h3>Dispenser ${s}</h3>
+ <div class="row"><div><label>Bioposto</label><select ${f('Bioposto')} oninput="calc(${s})">${POSTOS.map(p=>`<option>${p}</option>`).join('')}</select></div>${t('Data','Data','date')}</div>
+ <label>Ônibus</label><div class="bus" id="bus${s}">${BUSES.map(b=>`<button type="button" onclick="pickBus(${s},'${b}')">${b}</button>`).join('')}</div>
+ <div style="margin-bottom:8px">${t('Onibus','Ou digite outro número','text','inputmode="numeric"')}</div>
+ <div style="margin-bottom:8px">${h('Chegada','Chegada no posto')}</div>
+ <div class="row">${h('Inicio','Início carregamento')}${h('Termino','Término')}</div>
+ <div class="tempo">TEMPO DE CARREGAMENTO<b id="min${s}">—</b><small id="bt${s}" style="display:block;font-size:12px"></small></div>
+ <div class="row" style="margin-bottom:6px"><button class="s" id="pb${s}" onclick="pausar(${s})">⏸ Pausar</button><div style="font-size:12px;color:#55655b;align-self:center">Bomba falhou? Pause e retome depois.</div></div>
+ <div id="pl${s}" style="font-size:13px;margin-bottom:8px"></div>
+ <div class="row">${t('GasIni','Gás inicial (%)','number','inputmode="decimal"')}${t('GasFim','Gás final (%)','number','inputmode="decimal"')}</div>
+ <div class="row">${t('BarIni','Pressão BAR inicial','number','inputmode="decimal"')}${t('BarFim','Pressão BAR final','number','inputmode="decimal"')}</div>
+ <div class="row">${t('Odometro','Odômetro','number','inputmode="numeric"')}<div><label>Qtd m³ (some com +)</label><div class="tf"><input id="M3${s}" type="text" inputmode="decimal" placeholder="ex.: 120+54,5" oninput="calc(${s})"><button class="now" onclick="mais(${s})">+</button></div><div id="m3t${s}" style="font-size:13px;color:var(--g);margin-top:3px;min-height:16px"></div></div></div>
+ <h3>Fotos (<span id="nf${s}">0</span>/7)</h3>
+ <input type="file" id="fc${s}" accept="image/*" capture="environment" class="hide" onchange="tirar(${s},this)">
+ <input type="file" id="fo${s}" accept="image/*" multiple class="hide" onchange="fotos(${s},this)">
+ <div class="btns" style="margin:0 0 6px"><button class="p" onclick="$('fc${s}').click()">📷 Tirar foto</button><button class="s" onclick="$('fo${s}').click()">Galeria</button><button class="s" onclick="FOTOS[${s}]=[];rf(${s})">Limpar</button></div>
+ <div class="thumbs" id="th${s}"></div>
+ <div style="font-size:12px;color:#55655b;margin-bottom:10px">Fotos tiradas aqui saem com o número do ônibus, posto, data e hora escritos na imagem. As da galeria vão como estão. Toque numa miniatura para remover.</div>
+ <h3>Texto para o WhatsApp</h3><textarea id="txt${s}" readonly></textarea>
+ <div class="btns"><button class="p" onclick="copiar(${s})">Copiar texto</button><button class="s" onclick="salvar(${s})">Salvar registro</button><button class="s" onclick="limpar(${s})">Limpar</button></div>
+ <div class="btns"><button class="p zap" onclick="enviar(${s})">Enviar no WhatsApp (texto + fotos)</button></div>
+ <input type="hidden" id="ID${s}"></div>`}
+
+function minutos(a,b){if(!a||!b)return null;const[x,y]=a.split(':').map(Number),[p,q]=b.split(':').map(Number);let d=p*60+q-(x*60+y);if(d<0)d+=1440;return d}
+const FOTOS={1:[],2:[]};
+function fotos(s,inp){const n=FOTOS[s].length;[...inp.files].forEach(f=>{if(FOTOS[s].length<7)FOTOS[s].push(f)});if(n+inp.files.length>7)msg('Máximo de 7 fotos');inp.value='';rf(s)}
+function carimbar(file,s){return new Promise(res=>{const im=new Image();im.onload=()=>{
+ const k=Math.min(1,1600/Math.max(im.width,im.height)),w=Math.round(im.width*k),h=Math.round(im.height*k);
+ const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(im,0,0,w,h);
+ const l1='Ônibus '+(v('Onibus',s)||'S/N'),l2='Bioposto '+v('Bioposto',s)+' · '+new Date().toLocaleString('pt-BR');
+ const f1=Math.round(w*.07),f2=Math.round(w*.032),pd=Math.round(w*.02),bh=f1+f2+pd*3;
+ x.fillStyle='rgba(0,0,0,.55)';x.fillRect(0,h-bh,w,bh);x.fillStyle='#fff';x.textBaseline='top';
+ x.font='bold '+f1+'px sans-serif';x.fillText(l1,pd,h-bh+pd);x.font=f2+'px sans-serif';x.fillText(l2,pd,h-bh+pd*2+f1);
+ c.toBlob(b=>res(new File([b],'onibus'+(v('Onibus',s)||'SN')+'_'+Date.now()+'.jpg',{type:'image/jpeg'})),'image/jpeg',.88)};
+ im.src=URL.createObjectURL(file)})}
+async function tirar(s,inp){
+ const f=inp.files[0];inp.value='';if(!f)return;
+ if(!v('Onibus',s))return msg('Digite o número do ônibus antes da foto');
+ if(FOTOS[s].length>=7)return msg('Máximo de 7 fotos');
+ FOTOS[s].push(await carimbar(f,s));rf(s)}
+function rf(s){$('nf'+s).textContent=FOTOS[s].length;const t=$('th'+s);t.innerHTML='';FOTOS[s].forEach((f,i)=>{const im=new Image();im.src=URL.createObjectURL(f);im.onclick=()=>{FOTOS[s].splice(i,1);rf(s)};t.appendChild(im)})}
+async function enviar(s){
+ calc(s);const txt=$('txt'+s).value,files=FOTOS[s];
+ if(files.length&&navigator.canShare&&navigator.canShare({files})){
+  try{await navigator.share({files,text:txt});msg('Enviado ao WhatsApp');return}catch(e){if(e.name==='AbortError')return}
+ }
+ copiar(s);
+ msg(files.length?'Este navegador não envia fotos daqui. Texto copiado.':'Texto copiado');
+ window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');
+}
+let ATIVO=1;
+function slot(n){ATIVO=n;[1,2].forEach(i=>{$('card'+i).classList.toggle('act',i==n);$('tb'+i).classList.toggle('on',i==n)});window.scrollTo(0,0)}
+function ag(k,s){$(k+s).value=agora();calc(s)}
+function v(k,s){return $(k+s).value}
+function dataBR(d){return d?d.split('-').reverse().join('/'):''}
+function pausaMin(s){let t=PEX[s]||0;PAUSAS[s].forEach(p=>{const f=p.f||v('Termino',s);const d=p.i&&f?minutos(p.i,f):null;if(d)t+=d});return t}
+function pausar(s){const L=PAUSAS[s],ab=L.find(p=>!p.f);if(ab)ab.f=agora();else{if(!v('Inicio',s))return msg('Marque o início primeiro');L.push({i:agora(),f:''})}calc(s)}
+function delp(s,i){if(i<0)PEX[s]=0;else PAUSAS[s].splice(i,1);calc(s)}
+function rp(s){const L=PAUSAS[s],ab=L.some(p=>!p.f),b=$('pb'+s);b.textContent=ab?'▶ Retomar':'⏸ Pausar';b.classList.toggle('p',ab);$('tb'+s).classList.toggle('pause',ab);
+ let h=PEX[s]?`<div>Pausa registrada: ${PEX[s]} min <a onclick="delp(${s},-1)">✕</a></div>`:'';
+ h+=L.map((p,i)=>{const d=p.f?minutos(p.i,p.f):null;return `<div>Pausa ${i+1}: ${p.i} → ${p.f||'em andamento'}${d!=null?' ('+d+' min)':''} <a onclick="delp(${s},${i})" style="color:#c0392b;padding:4px">✕</a></div>`}).join('');$('pl'+s).innerHTML=h}
+function pickBus(s,b){$('Onibus'+s).value=b;calc(s)}
+function marcar(){[1,2].forEach(s=>{const o=$('Onibus'+(3-s)).value.trim(),m=$('Onibus'+s).value.trim();[...$('bus'+s).children].forEach(x=>{x.classList.toggle('sel',x.textContent===m);x.classList.toggle('used',!!o&&x.textContent===o&&x.textContent!==m)})})}
+function somaM3(t){t=String(t==null?'':t).trim();if(!t)return null;let r=0,ok=false;t.split('+').forEach(p=>{p=p.trim().replace(/\s/g,'').replace(',','.');if(p!==''&&!isNaN(p)){r+=parseFloat(p);ok=true}});return ok?Math.round(r*100)/100:null}
+function fmtM3(x){return x==null?'':x.toFixed(2).replace('.',',')}
+function mais(s){const i=$('M3'+s);if(i.value&&!/\+$/.test(i.value.trim()))i.value=i.value.trim()+'+';i.focus();calc(s)}
+function calc(s){
+ try{marcar()}catch(e){}
+ const tot=somaM3(v('M3',s));
+ $('m3t'+s).textContent=/\+/.test(v('M3',s))&&tot!=null?'Total: '+fmtM3(tot)+' m³':'';
+ $('tn'+s).textContent=v('Onibus',s)||'—';
+ $('tb'+s).classList.toggle('run',!!v('Inicio',s)&&!v('Termino',s));
+ const bruto=minutos(v('Inicio',s),v('Termino',s)),pz=pausaMin(s),m=bruto==null?null:Math.max(0,bruto-pz);
+ $('min'+s).textContent=m==null?'—':m+' minutos';
+ $('bt'+s).textContent=(bruto!=null&&pz)?bruto+' min no total − '+pz+' min de pausa':'';
+ rp(s);
+ const n=x=>String(x).replace('.',',');
+ $('txt'+s).value=`*Bioposto ${v('Bioposto',s)}*
+Data: *${dataBR(v('Data',s))}*
+Ônibus: *${v('Onibus',s)}*
+Chegada no posto: ${v('Chegada',s)?'*'+v('Chegada',s)+'*':''}
+Início carregamento: *${v('Inicio',s)}*
+Termino de carregamento: *${v('Termino',s)}*
+Tempo de carregamento: *${m==null?'':m+' minutos'}*
+${pz?'Pausa: *'+pz+' minutos*\n':''}Nível de gás: *${v('GasIni',s)}% / ${v('GasFim',s)}%*
+PRESSAO BAR inicial: *${v('BarIni',s)}*
+PRESSAO BAR final: *${v('BarFim',s)}*
+Odômetro: *${v('Odometro',s)}*
+Qtd m³: *${fmtM3(tot)}*`;
+ try{const o={};F.forEach(k=>o[k]=v(k,s));o.ID=v('ID',s);o.P=PAUSAS[s];o.X=PEX[s];localStorage.setItem('rascunho'+s,JSON.stringify(o))}catch(e){}
+}
+function limpar(s){PAUSAS[s]=[];PEX[s]=0;FOTOS[s]=[];rf(s);F.forEach(k=>{if(k!='Bioposto')$(k+s).value=''});$('ID'+s).value='';$('Data'+s).value=hoje();calc(s)}
+function copiar(s){const t=$('txt'+s);t.select();try{navigator.clipboard.writeText(t.value)}catch(e){document.execCommand('copy')}msg('Texto copiado')}
+function salvar(s){
+ if(!v('Onibus',s)||!v('Inicio',s)||!v('Termino',s))return msg('Preencha ônibus, início e término');
+ const r={ID:v('ID',s),Slot:s};F.forEach(k=>r[k]=v(k,s));r.M3=somaM3(v('M3',s));r.Pausa=pausaMin(s);
+ google.script.run.withSuccessHandler(id=>{$('ID'+s).value=id;msg('Registro salvo');limpar(s)}).withFailureHandler(e=>msg('Erro: '+e.message)).salvar(r);
+}
+let FILA=[];
+window.addEventListener('DOMContentLoaded',()=>{$('qbus').innerHTML=BUSES.map(b=>`<button type="button" onclick="qpick('${b}')">${b}</button>`).join('');$('qPosto').innerHTML=POSTOS.map(p=>`<option>${p}</option>`).join('')});
+function espera(q){if(!q.Chegada)return'';const m=minutos(q.Chegada,agora());return m==null?'':'aguardando '+m+' min'}
+function carregarFila(){google.script.run.withSuccessHandler(d=>{FILA=d;$('fcnt').textContent=d.length;rfila()}).withFailureHandler(()=>{}).fila()}
+function rfila(){$('fl').innerHTML=FILA.map((q,i)=>`<div class="card" style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:18px">${i+1}º · ${q.Onibus}</b><span style="font-size:12px;color:#55655b">${espera(q)}</span></div><div style="font-size:13px;color:#55655b;margin:4px 0 8px">Chegada ${q.Chegada||'—'} · Gás ${q.GasIni||'—'}% · BAR ${q.BarIni||'—'} · Odôm. ${q.Odometro||'—'}</div><div class="btns"><button class="p" onclick="chamarFila('${q.ID}',1)">→ D1</button><button class="p" onclick="chamarFila('${q.ID}',2)">→ D2</button><button class="s" onclick="editarFila('${q.ID}')">Editar</button><button class="s" onclick="delFila('${q.ID}')">✕</button></div></div>`).join('')||'<div class="card" style="text-align:center;color:#55655b">Fila vazia</div>'}
+function qpick(b){b=String(b).trim();$('qBus').value=b;[...$('qbus').children].forEach(x=>x.classList.toggle('sel',x.textContent===b))}
+function limparFila(){['qBus','qGas','qBar','qOdo','qID'].forEach(i=>$(i).value='');$('qCheg').value=agora();qpick('')}
+function addFila(){const b=$('qBus').value.trim();if(!b)return msg('Escolha o ônibus');
+ const r={ID:$('qID').value,Onibus:b,Bioposto:$('qPosto').value,Chegada:$('qCheg').value||agora(),GasIni:$('qGas').value,BarIni:$('qBar').value,Odometro:$('qOdo').value};
+ google.script.run.withSuccessHandler(()=>{limparFila();carregarFila();msg('Na fila')}).withFailureHandler(e=>msg('Erro: '+e.message)).filaSalvar(r)}
+function editarFila(id){const q=FILA.find(x=>x.ID==id);if(!q)return;$('qID').value=id;qpick(q.Onibus);$('qPosto').value=q.Bioposto;$('qCheg').value=q.Chegada;$('qGas').value=q.GasIni;$('qBar').value=q.BarIni;$('qOdo').value=q.Odometro;window.scrollTo(0,0)}
+function delFila(id){if(confirm('Tirar da fila?'))google.script.run.withSuccessHandler(carregarFila).filaExcluir(id)}
+function chamarFila(id,s){const q=FILA.find(x=>x.ID==id);if(!q)return;
+ if($('Onibus'+s).value&&!confirm('Dispenser '+s+' já tem o ônibus '+$('Onibus'+s).value+'. Substituir?'))return;
+ limpar(s);$('Bioposto'+s).value=q.Bioposto||'Leste';$('Onibus'+s).value=q.Onibus;$('Chegada'+s).value=q.Chegada||'';$('GasIni'+s).value=q.GasIni||'';$('BarIni'+s).value=q.BarIni||'';$('Odometro'+s).value=q.Odometro||'';calc(s);
+ google.script.run.withSuccessHandler(carregarFila).filaExcluir(id);aba(1);slot(s);msg('Ônibus '+q.Onibus+' no Dispenser '+s)}
+setInterval(()=>{if(!$('v3').classList.contains('hide'))carregarFila()},15000);
+function carregar(){google.script.run.withSuccessHandler(d=>{H=d;$('cnt').textContent=d.length;render()}).historico()}
+function render(){
+ const de=$('fDe').value,ate=$('fAte').value,bus=$('fBus').value.trim();
+ const d=H.filter(r=>(!de||r.Data>=de)&&(!ate||r.Data<=ate)&&(!bus||String(r.Onibus)==bus));
+ const mins=d.filter(r=>r.Minutos!=='').map(r=>Number(r.Minutos)),m3=d.reduce((a,r)=>a+(parseFloat(String(r.M3).replace(',','.'))||0),0);
+ $('rN').textContent=d.length;
+ $('rT').textContent=mins.length?Math.round(mins.reduce((a,b)=>a+b,0)/mins.length)+' min':'—';
+ $('rM').textContent=m3.toLocaleString('pt-BR',{maximumFractionDigits:2});
+ $('hist').innerHTML=d.map(r=>`<tr><td>${dataBR(r.Data)}</td><td>${r.Bioposto}</td><td>${r.Onibus}</td><td>${r.Slot||''}</td><td>${r.Inicio}</td><td>${r.Termino}</td><td>${r.Minutos}</td><td>${r.Pausa||''}</td><td>${r.GasIni}→${r.GasFim}</td><td>${r.BarIni}→${r.BarFim}</td><td>${r.M3}</td><td><button onclick="editar('${r.ID}')">✎</button> <button onclick="del('${r.ID}')">🗑</button></td></tr>`).join('')}
+function editar(id){const r=H.find(x=>x.ID==id);let s=1;if($('ID1').value&&!$('ID2').value)s=2;else if($('Onibus1').value&&!$('Onibus2').value)s=2;
+ F.forEach(k=>$(k+s).value=r[k]);PAUSAS[s]=[];PEX[s]=Number(r.Pausa)||0;$('ID'+s).value=id;calc(s);aba(1);slot(s);msg('Carregado no dispenser '+s)}
+function del(id){if(confirm('Excluir registro?'))google.script.run.withSuccessHandler(carregar).excluir(id)}
+
+function erroTela(e,onde){const d=document.createElement('div');d.style.cssText='background:#fde8e8;color:#8a1c1c;border:1px solid #e0a0a0;border-radius:10px;padding:12px;margin:10px;font-size:13px;white-space:pre-wrap';d.textContent='Erro ('+onde+'): '+(e&&e.stack||e);document.body.insertBefore(d,document.body.firstChild)}
+window.addEventListener('error',ev=>erroTela(ev.error||ev.message,'script'));
+try{if(!$('slots').children.length)$('slots').innerHTML=slotHTML(1)+slotHTML(2)}catch(e){erroTela(e,'montar formulário')}
+try{slot(1)}catch(e){erroTela(e,'abrir dispenser')}
+try{$('ver').textContent='v9·js✓'}catch(e){}
+[1,2].forEach(s=>{
+ try{$('Data'+s).value=hoje()}catch(e){erroTela(e,'data')}
+ try{const o=JSON.parse(localStorage.getItem('rascunho'+s)||'null');if(o){Object.keys(o).forEach(k=>{if($(k+s)&&o[k])$(k+s).value=o[k]});PAUSAS[s]=o.P||[];PEX[s]=o.X||0}}catch(e){}
+ try{calc(s)}catch(e){erroTela(e,'calcular')}
+});
+try{google.script.run.withSuccessHandler(d=>$('cnt').textContent=d.length).historico()}catch(e){}
+try{carregarFila();$('qCheg').value=agora()}catch(e){}
+</script></body></html>
